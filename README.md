@@ -3,12 +3,13 @@
 M-space의 **API 게이트웨이**예요. 밖에서 들어오는 요청은 모두 여기를 지나요.
 
 ```
-학생 폰 → nginx(학교 서버, HTTPS) → mspace-gateway → web / core / agent
+학생 폰 → nginx(학교 서버, HTTPS) → mspace-gateway → web / core / agent / climate
 ```
 
 | 경로 | 보내는 곳 | 로그인 |
 |---|---|---|
 | `/api/agent/**` | agent (비서 채팅, core를 거치지 않음) | 필요 |
+| `/api/climate/**` | climate (방 공기·기기·실시간, core를 거치지 않음) | 필요 |
 | `/api/**`, `/actuator/health` | core | 필요 (아래 공개 API 빼고) |
 | 그 밖 (`/`, 화면 파일) | web | 필요 없음 |
 
@@ -30,6 +31,8 @@ M-space의 **API 게이트웨이**예요. 밖에서 들어오는 요청은 모�
 | `CORE_URI` | `http://core:8080` | |
 | `AGENT_URI` | `http://agent:8091` | |
 | `WEB_URI` | `http://web:80` | |
+| `CLIMATE_URI` | `http://climate:8095` | `/api/climate/**` 보낼 곳 |
+| `CLIMATE_MIRROR_URL` | (비움) | core가 받아 준 `POST /api/sensor-events`(2xx) 본문의 사본을 보낼 climate 안쪽 주소(`…/internal/sensor-events`). 장치 토큰은 넘기지 않고, climate가 꺼져도 장치 응답은 그대로. 비면 끔 |
 | `MANAGEMENT_PORT` | `8001` | 게이트웨이 자기 health |
 
 ## 버전
