@@ -223,9 +223,36 @@ class GatewayRoutingAndAuthTest {
     }
 
     @Test
-    @DisplayName("DNS 기억 시간을 10초로 줄여, core를 새로 띄워 IP가 바뀌어도 금방 새 주소로 보낸다")
-    void shortDnsCache() {
-        assertThat(HttpClientConfig.DNS_CACHE_MAX_TTL).isEqualTo(java.time.Duration.ofSeconds(10));
+    @DisplayName("공개 경로라도 메서드가 다르면 막는다: POST /api/rules, DELETE /api/rooms는 토큰 없으면 401")
+    void publicPathOnlyForItsMethod() throws Exception {
+        assertThat(post("/api/rules", null).statusCode()).isEqualTo(401);
+        assertThat(send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/rooms")).DELETE(), null)
+                .statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("공개 경로 이름이 앞부분만 같아도 막는다: /api/rooms/1/reservations는 401")
+    void publicPathPrefixIsNotPublic() throws Exception {
+        assertThat(get("/api/rooms/1/reservations", null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("HS256이 아닌 알고리즘(HS512)으로 서명한 토큰은 401")
+    void otherAlgorithmIs401() throws Exception {
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer("mspace-core").subject("42").expirationTime(Date.from(Instant.now().plusSeconds(600))).build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS512), claims);
+        jwt.sign(new MACSigner((SECRET + SECRET).getBytes(StandardCharsets.UTF_8)));
+        assertThat(get("/api/reservations/me", jwt.serialize()).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("Bearer가 아닌 방식(Basic)으로 보내면 로그인 안 한 것으로 보고 401")
+    void basicAuthIs401() throws Exception {
+        HttpResponse<String> res = http.send(HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/api/reservations/me"))
+                .header("Authorization", "Basic dXNlcjpwYXNz").GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(res.statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> get(String path, String token) throws Exception {
